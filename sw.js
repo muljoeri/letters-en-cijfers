@@ -1,5 +1,5 @@
 // Bewaart het hele spel op het toestel, zodat het zonder internet werkt.
-const VERSIE = 'tina-2453764a5e';
+const VERSIE = 'tina-fc199c09be';
 const BESTANDEN = ["./", "andika-400.woff2", "andika-700.woff2", "app.js", "geluid.js", "icoon-192.png", "icoon-512.png", "icoon-vol-512.png", "index.html", "krijt.js", "manifest.webmanifest", "namen.js", "opslag.js", "ouder.js", "plaatjes.js", "spel.js", "stem.js"];
 
 self.addEventListener('install', (e) => {
