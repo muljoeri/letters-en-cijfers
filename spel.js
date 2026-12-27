@@ -50,7 +50,11 @@ const WOORDNIVEAU = [
   ['pet', 'vos', 'bal', 'rok', 'maan', 'roos', 'boom', 'raam', 'kaas', 'peer'],
   ['maan', 'roos', 'boom', 'raam', 'kaas', 'muis', 'huis', 'soep', 'tent', 'muts', 'taart'],
 ];
-const NAAM = [['i', 'I'], ['m', 'm'], ['r', 'r'], ['e', 'e']];
+// Namen om te leren spellen, per letter [klank, wat er op de tegel staat]. namen.js kan er namen bij zetten.
+const NAMEN = [
+  { id: 'imre', letters: [['i', 'I'], ['m', 'm'], ['r', 'r'], ['e', 'e']], start: 'naam_start', klaar: 'naam_klaar' },
+  ...(window.EXTRA_NAMEN || []),
+];
 const SPELLEN = {
   letters: [
     { id: 'plaatje', naam: 'Zoek het plaatje' }, { id: 'klank', naam: 'Welke letter hoor je?' },
@@ -63,7 +67,8 @@ const SPELLEN = {
 };
 const GETALMAX = [3, 5, 8, 10];
 const AANTAL = [2, 3, 3, 4];                   // aantal keuzes per niveau
-const OPBOUW = [-1, -1, 0, 0, 1];              // vraag 1 t/m 5, ten opzichte van het niveau
+const OPBOUW = [0, 0, 1];                      // de vragen van een spelletje, ten opzichte van het niveau
+const VRAGEN_PER_SPEL = OPBOUW.length;
 const niveauBijVraag = (basis, nr) => Math.max(1, Math.min(4, basis + OPBOUW[nr]));
 
 const dagNummer = () => { const d = new Date(); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
@@ -71,7 +76,7 @@ const dagLetter = () => DAGLETTERS[dagNummer() % DAGLETTERS.length];
 
 // ───────────────────────── Voortgang ─────────────────────────
 
-const voortgang = { niveau: {}, tuin: 0, naam: 1, moeilijk: {}, uitleg: false, dag: 0, bijgewerkt: 0 };
+const voortgang = { niveau: {}, tuin: 0, naam: 1, namen: {}, beurt: 0, moeilijk: {}, uitleg: false, dag: 0, bijgewerkt: 0 };
 const instellingen = { pauze: 15, effecten: true, bijgewerkt: 0 };
 const niveauVan = (id) => voortgang.niveau[id] || 1;
 
@@ -153,10 +158,21 @@ function knop(klasse, { naam, kies, label, ouder } = {}) {
   koppel(el);
   return el;
 }
+// Een kleuter schuift of glijdt vaak weg tijdens het klikken. Daarom telt het indrukken al.
+// opKlik is voor knoppen die pas bij loslaten mogen werken (start: dan mag het geluid aan; huisje: niet per ongeluk).
 function koppel(el) {
   el.addEventListener('pointerenter', () => { if (!pauzeBezig) richt(el, true); });
-  el.addEventListener('pointerdown', (e) => e.preventDefault());
-  el.addEventListener('click', (e) => { toetsenGebruikt = e.detail === 0; activeer(el); });
+  el.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    if (e.button || el.opKlik) return;
+    toetsenGebruikt = false;
+    activeer(el);
+  });
+  el.addEventListener('click', (e) => {
+    if (!el.opKlik && e.detail) return;             // al gedaan bij het indrukken
+    toetsenGebruikt = e.detail === 0;
+    activeer(el);
+  });
 }
 
 function richt(el, spreek) {
@@ -223,6 +239,7 @@ addEventListener('keydown', (e) => {
   else if (gekozen?.isConnected) activeer(gekozen);
 });
 addEventListener('pointerdown', () => { Geluid.wek(); invoer(); });
+addEventListener('pointerup', () => Geluid.wek());       // op een aanraakscherm mag het geluid pas bij loslaten aan
 addEventListener('pointermove', () => { toetsenGebruikt = false; });
 
 function nieuwScherm(naam) {
@@ -390,6 +407,7 @@ function toonStart(daarna = toonMenu) {
   const b = knop('rond start', { label: 'Beginnen', ouder: ui, kies: () => { Geluid.wek(); Geluid.effect('plop'); daarna(); } });
   b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l12 7-12 7z"/></svg>';
   maak('p', 'onderschrift', ui, aanraak ? 'Tik op de knop' : 'Klik, of druk op de spatie');
+  b.opKlik = true;
   richt(b, false);
 }
 
@@ -404,7 +422,7 @@ async function toonMenu() {
 
   const groot = [
     titelKaart('groot', 'menu_letters', 'Letters', (c, t) => Plaatjes.blokken(c, t, ['a', 'b', 'c']), () => { Geluid.effect('plop'); toonNaam(); }),
-    titelKaart('groot', 'menu_cijfers', 'Cijfers', (c, t) => Plaatjes.blokken(c, t, ['1', '2', '3']), () => { Geluid.effect('plop'); toonHub('cijfers'); }),
+    titelKaart('groot', 'menu_cijfers', 'Cijfers', (c, t) => Plaatjes.blokken(c, t, ['1', '2', '3']), () => { Geluid.effect('plop'); startRoute('cijfers'); }),
   ];
   rij(292, groot, 'ruim');
 
@@ -449,25 +467,29 @@ function toonDag() {
 
 async function toonNaam() {
   const g = nieuwScherm('naam');
-  const niveau = voortgang.naam || 1;
-  const vakken = NAAM.map(([, letter]) => maak('div', 'vak' + (niveau === 1 ? ' spook' : ''), null, niveau === 1 ? letter : ''));
+  const wie = NAMEN[(voortgang.beurt || 0) % NAMEN.length];
+  const letters = wie.letters;
+  const niveau = voortgang.namen?.[wie.id] || (wie.id === 'imre' ? voortgang.naam : 1) || 1;
+  const vakken = letters.map(([, letter]) => maak('div', 'vak' + (niveau === 1 ? ' spook' : ''), null, niveau === 1 ? letter : ''));
   rij(128, vakken, 'krap');
-  const extra = niveau >= 3 ? schud([['s', 's'], ['a', 'a'], ['n', 'n'], ['o', 'o'], ['k', 'k']]).slice(0, 2) : [];
+  const nodig = new Set(letters.map(([, letter]) => letter.toLowerCase()));
+  const vreemd = ['s', 'a', 'n', 'o', 'k', 'm', 'p'].filter((k) => !nodig.has(k));
+  // Hoogstens zes tegels op een rij.
+  const extra = niveau >= 3 ? schud(vreemd).slice(0, Math.max(0, Math.min(2, 6 - letters.length))).map((k) => [k, k]) : [];
   let i = 0;
   let fouten = 0;
   let geholpen = 0;
-  const doel = () => NAAM[i][0];
-  const tegels = schud([...NAAM, ...extra]).map(([klank, letter]) => {
+  const doel = () => letters[i][0];
+  const tegels = schud([...letters, ...extra]).map(([klank, letter]) => {
     const b = knop('tegel', { label: letter, kies: (el) => kies(el) });
     b.textContent = letter;
     b.klank = klank;
+    b.teken = letter;
     return b;
   });
   rij(396, tegels);
-  const over = knop('rond verder', { label: 'Naar de spelletjes', naam: ['kies_spel'], ouder: ui, kies: () => toonHub('letters') });
-  over.altijd = true;
-  over.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
-  const juist = () => tegels.find((el) => el.klank === doel() && !el.classList.contains('weg'));
+  const over = (el) => !el.classList.contains('weg');
+  const juist = () => tegels.find((el) => over(el) && el.teken === letters[i][1]) || tegels.find((el) => over(el) && el.klank === doel());
 
   const vraag = () => Geluid.zeg(['zoek_de', `k_${doel()}`]);
   const wijs = () => {
@@ -476,24 +498,31 @@ async function toonNaam() {
     Geluid.zeg(['hulp_wijs', `k_${doel()}`]);
   };
 
-  function zet() {
-    const el = juist();
-    el.classList.remove('hint', 'gekozen');
+  function zet(el = juist()) {
+    tegels.forEach((t) => t.classList.remove('hint', 'gekozen'));
     el.classList.add('weg', 'gebruikt');
-    vakken[i].textContent = NAAM[i][1];
+    vakken[i].textContent = letters[i][1];
     vakken[i].classList.remove('spook');
     vakken[i].classList.add('vol');
     tina.wijs = false;
+    gekozen = null;
     Geluid.effect('plop');
     i++;
     fouten = 0;
   }
 
   async function verder(zegLetter) {
-    if (i >= NAAM.length) return klaar();
+    if (i >= letters.length) return klaar();
     opdracht(vraag, [wijs, help], [7, 7, 9]);
     kiesVooraf();
     await Geluid.zeg([...(zegLetter ? [zegLetter, 250] : []), 'zoek_de', `k_${doel()}`]);
+  }
+
+  // Deze naam is geweest: de volgende keer komt de volgende, en dan door naar het eerste spelletje.
+  function door() {
+    voortgang.beurt = (voortgang.beurt || 0) + 1;
+    bewaarVoortgang();
+    if (actueel(g)) startRoute('letters', false);
   }
 
   // Lukt het niet, dan gaat het vanzelf verder.
@@ -503,8 +532,8 @@ async function toonNaam() {
     await Geluid.zeg(['ik_help', `k_${doel()}`], { rang: 2 });
     if (!actueel(g)) return;
     zet();
-    if (geholpen >= 2 && i < NAAM.length) {
-      while (i < NAAM.length) {
+    if (geholpen >= 2 && i < letters.length) {
+      while (i < letters.length) {
         await slaap(700);
         if (!actueel(g)) return;
         const k = doel();
@@ -512,7 +541,7 @@ async function toonNaam() {
         await Geluid.zeg([`k_${k}`], { rang: 2 });
       }
       await Geluid.zeg(['naam_straks'], { rang: 2 });
-      if (actueel(g)) toonHub('letters');
+      if (actueel(g)) door();
       return;
     }
     bezig = false;
@@ -520,19 +549,21 @@ async function toonNaam() {
   }
 
   function kies(el) {
+    if (magNiet(el)) return;
     wacht.stap = 0;
     if (el.klank === doel()) {
       const k = el.klank;
-      zet();
+      zet(el.teken === letters[i][1] ? el : juist());
       verder(`k_${k}`);
       return;
     }
     fouten++;
+    mis(el);
     wiebel(el);
     tinaDoet('kijk');
     if (fouten >= 3) help();
     else if (fouten === 2) wijs();
-    else Geluid.zeg(['dat_is_de', `k_${el.klank}`, 200, 'we_zoeken', `k_${doel()}`], { rang: 2 });
+    else Geluid.zeg(['bijna', 'probeer', 250, 'zoek_de', `k_${doel()}`], { rang: 2 });   // nog een keer, zonder hint
   }
 
   async function klaar() {
@@ -540,18 +571,27 @@ async function toonNaam() {
     wacht.vraag = null;
     tina.draai = 0;
     Geluid.effect('klap');
-    if (!geholpen) voortgang.naam = Math.min(4, niveau + 1);
+    voortgang.namen ||= {};
+    voortgang.namen[wie.id] = geholpen ? niveau : Math.min(4, niveau + 1);
     bewaarVoortgang();
-    await Geluid.zeg([...vakken.flatMap((v, n) => [licht(v), `k_${NAAM[n][0]}`]), 300, 'naam_klaar'], { rang: 2 });
+    await Geluid.zeg([...vakken.flatMap((v, n) => [licht(v), `k_${letters[n][0]}`]), 300, wie.klaar], { rang: 2 });
     await slaap(600);
-    if (actueel(g)) toonHub('letters');
+    if (actueel(g)) door();
   }
 
   await pauzeerAlsNodig();
   if (!actueel(g)) return;
   opdracht(vraag, [wijs, help], [7, 7, 9]);
   kiesVooraf();
-  Geluid.zeg(['naam_start', 300, 'zoek_de', `k_${doel()}`]);
+  Geluid.zeg([wie.start, 300, 'zoek_de', `k_${doel()}`]);
+}
+
+// Na een misser even niets: een kleuter tikt vaak twee keer achter elkaar.
+let rustTot = 0;
+const magNiet = (el) => nu() < rustTot || nu() < (el.rustTot || 0);
+function mis(el) {
+  rustTot = nu() + 0.8 / TEMPO;
+  el.rustTot = nu() + 2.5 / TEMPO;
 }
 
 function wiebel(el) {
@@ -561,39 +601,13 @@ function wiebel(el) {
   setTimeout(() => el.classList.remove('schud'), 600);
 }
 
-// ───────────────────────── Spelletjes kiezen ─────────────────────────
+// ───────────────────────── De route ─────────────────────────
 
-function bloemetjes(aantal) {
-  return (g, t) => {
-    const { begin, bol } = Krijt;
-    begin(t, 60);
-    for (let i = 0; i < 4; i++) {
-      const x = 27 + i * 32;
-      if (i >= aantal) { bol(g, x, 18, 5, 5, '#d9cdb4', { amp: 1, streken: 0 }); continue; }
-      for (let j = 0; j < 5; j++) {
-        const a = (j / 5) * Math.PI * 2 - Math.PI / 2;
-        bol(g, x + Math.cos(a) * 7, 18 + Math.sin(a) * 7, 5.5, 5.5, '#ee9d93', { amp: 1, streken: 4 });
-      }
-      bol(g, x, 18, 4, 4, '#f5c043', { amp: 0.6, streken: 0 });
-    }
-  };
-}
-
-function toonHub(soort) {
-  const g = nieuwScherm(soort);
-  const kop = doek(300, 260, (c, t) => Plaatjes.blokken(c, t, soort === 'letters' ? ['a', 'b', 'c'] : ['1', '2', '3']), 'kop');
-  ui.append(kop);
-  const kaarten = SPELLEN[soort].map((s) => {
-    const b = knop('spel', { naam: [`spel_${s.id}`], label: s.naam, kies: () => { Geluid.effect('plop'); startSpel(s.id); } });
-    b.append(doek(240, 210, Plaatjes.iconen[s.id]), maak('span', 'titel', null, s.naam), doek(150, 36, bloemetjes(niveauVan(s.id)), 'bloemetjes'));
-    return b;
-  });
-  rij(240, kaarten, 'dicht');
-  maak('p', 'volgorde', ui, 'makkelijk  ⟶  moeilijk');
-  const noem = () => ['kies_spel', ...kaarten.flatMap((k, n) => [licht(k), `spel_${SPELLEN[soort][n].id}`, 250])];
-  opdracht(() => Geluid.zeg(['kies_spel']), [() => Geluid.zeg(noem()), () => { tina.wijs = true; Geluid.zeg(noem()); }]);
-  kiesVooraf();
-  pauzeerAlsNodig().then(() => { if (actueel(g)) Geluid.zeg(['kies_spel']); });
+// Het kind kiest alleen letters of cijfers. Daarna komen de spelletjes vanzelf, van makkelijk naar moeilijk.
+const soortVan = (id) => (SPELLEN.letters.some((x) => x.id === id) ? 'letters' : 'cijfers');
+function startRoute(soort, metNaam = true) {
+  if (soort === 'letters' && metNaam) toonNaam();
+  else startSpel(SPELLEN[soort][0].id);
 }
 
 // ───────────────────────── De spelletjes ─────────────────────────
@@ -602,8 +616,8 @@ function doelLetter(spel, min) {
   const set = LETTERSET[spel.niveau - 1].filter((k) => WOORD[k].length >= min);
   const dag = dagLetter();
   let uit;
-  // De letter van de dag komt twee keer per rondje langs.
-  if ((spel.nr === 0 || spel.nr === 3) && WOORD[dag].length >= min && spel.vorige !== dag) uit = dag;
+  // De letter van de dag komt in elk spelletje een keer langs.
+  if (spel.nr === 1 && WOORD[dag].length >= min && spel.vorige !== dag) uit = dag;
   else {
     const pot = [];
     for (const k of set) {
@@ -643,6 +657,9 @@ function denk(teken) {
   tina.wijs = true;
 }
 
+// Eerst alle plaatjes bij naam noemen, zodat het kind weet waaruit het kan kiezen.
+const noem = (kaarten) => kaarten.flatMap((k) => [licht(k), `w_${k.woord}`, 200]);
+
 const VRAGEN = {
   // Welk plaatje begint met de klank?
   plaatje(spel) {
@@ -655,9 +672,9 @@ const VRAGEN = {
     const juist = kaarten.find((k) => k.woord === goed);
     const q = {
       letter,
-      vraag: () => ['v_plaatje', `k_${letter}`],
+      vraag: () => [...noem(kaarten), 250, 'v_plaatje', `k_${letter}`],
+      kort: () => ['v_plaatje', `k_${letter}`],
       goed: () => [`k_${letter}`, `w_${goed}`],
-      fout: (el) => ['dat_is', `w_${el.woord}`, 150, 'begint_met', `k_${el.woord[0]}`, 300, 'we_zoeken', `k_${letter}`],
       tip1: () => ['tip_hardop', ...kaarten.flatMap((k) => [licht(k), `w_${k.woord}`, 300])],
       tip2: () => ['tip_tina', `k_${letter}`, 200, licht(juist), `w_${goed}`],
       wijs: () => { denk(denkPlaatje(goed)); juist.classList.add('hint'); },
@@ -677,10 +694,9 @@ const VRAGEN = {
     const juist = kaarten.find((k) => k.woord === vreemd);
     const q = {
       letter,
-      vraag: () => [...kaarten.flatMap((k) => [licht(k), `w_${k.woord}`, 150]), 250,
-        ...(spel.niveau <= 2 ? ['v_niet', `k_${letter}`] : ['v_niet_kaal'])],
+      vraag: () => [...noem(kaarten), 250, ...(spel.niveau <= 2 ? ['v_niet', `k_${letter}`] : ['v_niet_kaal'])],
+      kort: () => (spel.niveau <= 2 ? ['v_niet', `k_${letter}`] : ['v_niet_kaal']),
       goed: () => [`w_${vreemd}`, 150, 'begint_met', `k_${vreemd[0]}`],
-      fout: (el) => ['dat_is', `w_${el.woord}`, 150, 'begint_met', `k_${letter}`, 200, 'probeer'],
       tip1: () => ['tip_begin', ...kaarten.flatMap((k) => [licht(k), `k_${k.woord[0]}`, `w_${k.woord}`, 350])],
       tip2: () => ['tip_tina', ...(spel.niveau <= 2 ? ['v_niet', `k_${letter}`] : ['v_niet_kaal'])],
       wijs: () => { denk(denkTeken(letter)); juist.classList.add('hint'); },
@@ -693,10 +709,10 @@ const VRAGEN = {
     const lijst = WOORDNIVEAU[spel.niveau - 1].filter((w) => w !== spel.vorigWoord);
     const dag = dagLetter();
     const metDag = lijst.filter((w) => SPLITS[w].includes(dag));
-    const w = (spel.vorigWoord = (spel.nr === 0 || spel.nr === 3) && metDag.length ? kiesUit(metDag) : kiesUit(lijst));
+    const w = (spel.vorigWoord = spel.nr === 1 && metDag.length ? kiesUit(metDag) : kiesUit(lijst));
     const delen = SPLITS[w];
     let i = spel.niveau === 1 ? kiesUit([0, delen.length - 1]) : Math.floor(Math.random() * delen.length);
-    if ((spel.nr === 0 || spel.nr === 3) && delen.includes(dag)) i = delen.indexOf(dag);
+    if (spel.nr === 1 && delen.includes(dag)) i = delen.indexOf(dag);
     const letter = delen[i];
     const plaat = plaatjeKaart(w, () => Geluid.zeg([`w_${w}`]), 'klein boven');
     ui.append(plaat);
@@ -713,7 +729,6 @@ const VRAGEN = {
       letter,
       vraag: () => [`w_${w}`, 250, 'v_klik', `k_${letter}`],
       goed: () => [`k_${letter}`, 400, ...hak()],
-      fout: (el) => ['dat_is_de', `k_${el.klank}`, 250, 'we_zoeken', `k_${letter}`],
       tip1: () => ['tip_hakken', ...hak()],
       tip2: () => ['tip_tina', 'zoek_de', `k_${letter}`],
       wijs: () => { denk(denkTeken(letter)); tegels.filter((t) => t.klank === letter).forEach((t) => t.classList.add('hint')); },
@@ -738,9 +753,9 @@ const VRAGEN = {
     const samen = () => platen.flatMap((p) => [licht(p), `k_${letter}`, `w_${p.woord}`, 300]);
     const q = {
       letter,
-      vraag: () => [...platen.flatMap((p) => [licht(p), `w_${p.woord}`, 150]), 250, 'v_klank'],
+      vraag: () => [...noem(platen), 250, 'v_klank'],
+      kort: () => ['v_klank'],
       goed: () => [`k_${letter}`, 250, ...samen()],
-      fout: (el) => ['dat_is_de', `k_${el.klank}`, 250, 'tip_begin'],
       tip1: () => ['tip_samen', ...samen()],
       tip2: () => ['tip_tina', ...samen()],
       wijs: () => { denk(denkTeken(letter)); juist.classList.add('hint'); },
@@ -762,7 +777,6 @@ const VRAGEN = {
     const q = {
       vraag: () => ['v_cijfer', `n${doel}`],
       goed: () => [`n${doel}`, ...(doel > 1 && spel.niveau < 3 ? [300, toonBol, ...telBol()] : [])],
-      fout: (el) => ['dat_is_de', `n${el.getal}`, 250, 'we_zoeken', `n${doel}`],
       tip1: () => [toonBol, 'tip_bolletjes'],
       tip2: () => [toonBol, 'tip_samentellen', ...telBol(), 300, 'v_cijfer', `n${doel}`],
       wijs: () => { denk(denkTeken(String(doel))); toonBol(); juist.classList.add('hint'); },
@@ -798,7 +812,6 @@ const VRAGEN = {
     const q = {
       vraag: () => [`v_hoeveel_${soort}`],
       goed: () => [...tel(), 300, `n${aantal}`],
-      fout: (el) => ['dat_is_de', `n${el.getal}`, 250, 'tip_samentellen', ...tel()],
       tip1: () => ['tip_vinger'],
       tip2: () => ['tip_samentellen', ...tel()],
       wijs: () => { denk(denkTeken(String(aantal))); juist.classList.add('hint'); },
@@ -888,7 +901,6 @@ function rijtje(spel, soort, getallen, aantalGaten, min, max) {
         if (trein) { rijdt = true; baan.classList.add('rijdt'); } else { vuur = 1; voer.classList.add('vliegt'); Geluid.effect('zoef'); }
       },
       trein ? 'trein_rijdt' : 'lancering', 900],
-    fout: (el) => ['dat_is_de', `n${el.getal}`, 250, 'probeer'],
     tip1: () => ['tip_rij', ...tel(gat), gatLicht],
     tip2: () => ['tip_samentellen', ...tel(gat), gatLicht, `n${getallen[gat]}`],
     wijs: () => { denk(denkTeken(String(getallen[gat]))); juist()?.classList.add('hint'); },
@@ -896,12 +908,12 @@ function rijtje(spel, soort, getallen, aantalGaten, min, max) {
   return q;
 }
 
-// ───────────────────────── Een rondje van vijf ─────────────────────────
+// ───────────────────────── Een spelletje ─────────────────────────
 
 function startSpel(id) {
   sterAantal = 0;
   nieuweSter = -9;
-  vraagVolgende({ id, basis: niveauVan(id), nr: 0, inEenKeer: 0, eerste: true });
+  vraagVolgende({ id, basis: niveauVan(id), nr: 0, missers: 0, geholpen: 0, eerste: true });
 }
 
 async function vraagVolgende(spel) {
@@ -911,13 +923,16 @@ async function vraagVolgende(spel) {
   spel.niveau = niveauBijVraag(spel.basis, spel.nr);
   const q = VRAGEN[spel.id](spel);
   let fouten = 0;
+  let hulp = false;
   const wijsAan = () => {
+    hulp = true;
     q.wijs();
     Geluid.zeg(q.tip2());
   };
   opdracht(() => Geluid.zeg(q.vraag()), [() => Geluid.zeg(q.tip1()), wijsAan]);
 
   q.kies = async (el, ok) => {
+    if (magNiet(el)) return;
     wacht.stap = 0;
     if (ok) {
       bezig = true;
@@ -929,29 +944,31 @@ async function vraagVolgende(spel) {
       tina.wijs = false;
       tina.draai = 0;
       Geluid.effect('plop');
-      if (!fouten) {
-        spel.inEenKeer++;
-        if (q.letter && voortgang.moeilijk[q.letter]) voortgang.moeilijk[q.letter]--;
-      }
+      if (hulp) spel.geholpen++;
+      if (!fouten && q.letter && voortgang.moeilijk[q.letter]) voortgang.moeilijk[q.letter]--;
       sterAantal = ++spel.nr;
       nieuweSter = nu();
       await Geluid.zeg([kiesUit(['goed1', 'goed2', 'goed3', 'goed4', 'goed5']), 200, ...q.goed(el)], { rang: 2 });
       await slaap(900);
       if (!actueel(g)) return;
-      if (spel.nr >= 5) rondeKlaar(spel);
+      if (spel.nr >= VRAGEN_PER_SPEL) spelKlaar(spel);
       else vraagVolgende(spel);
       return;
     }
     fouten++;
+    spel.missers++;
+    mis(el);
     wiebel(el);
     el.classList.add('toon');
     tinaDoet('kijk');
-    if (q.letter) voortgang.moeilijk[q.letter] = Math.min(4, (voortgang.moeilijk[q.letter] || 0) + 1);
     if (fouten === 1) {
-      Geluid.zeg(['bijna', 200, ...q.fout(el)], { rang: 2 });
+      // Eerst gewoon nog een keer, zonder hints.
+      Geluid.zeg(['bijna', ...(el.woord ? ['dat_is', `w_${el.woord}`] : []), 'probeer', 250, ...(q.kort || q.vraag)()], { rang: 2 });
       return;
     }
     // Bij de tweede fout denkt Tina mee: een keuze minder en het antwoord licht op.
+    hulp = true;
+    if (q.letter) voortgang.moeilijk[q.letter] = Math.min(4, (voortgang.moeilijk[q.letter] || 0) + 1);
     el.classList.add('weg');
     el.classList.remove('gekozen');
     gekozen = null;
@@ -966,30 +983,34 @@ async function vraagVolgende(spel) {
   Geluid.zeg([...uitleg, ...q.vraag()]);
 }
 
-async function rondeKlaar(spel) {
+// Ging het makkelijk (geen hulp nodig, hoogstens een misser), dan begint het volgende keer iets moeilijker.
+function nieuwNiveau(spel) {
+  if (!spel.geholpen && spel.missers <= 1) return Math.min(4, spel.basis + 1);
+  if (spel.geholpen >= 2) return Math.max(1, spel.basis - 1);
+  return spel.basis;
+}
+
+async function spelKlaar(spel) {
   const g = nieuwScherm('feest');
   feest = true;
+  bezig = true;
   Object.assign(tina, { x: 545, y: 640, s: 1.3, kroon: true, draai: 0 });
-  sterAantal = 5;
+  sterAantal = VRAGEN_PER_SPEL;
   voortgang.tuin++;
-  const oud = spel.basis;
-  const nieuw = spel.inEenKeer >= 4 ? Math.min(4, oud + 1) : spel.inEenKeer <= 1 ? Math.max(1, oud - 1) : oud;
+  const nieuw = nieuwNiveau(spel);
   voortgang.niveau[spel.id] = nieuw;
   bewaarVoortgang();
   Geluid.effect('klap');
 
-  const soort = SPELLEN.letters.some((s) => s.id === spel.id) ? 'letters' : 'cijfers';
-  const nog = knop('keuze links', { naam: ['knop_nog'], label: 'Nog een keer', ouder: ui, kies: () => startSpel(spel.id) });
-  nog.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.3-5.2M17 3v4h-4"/></svg><span>Nog een keer</span>';
-  const ander = knop('keuze rechts', { naam: ['knop_ander'], label: 'Een ander spelletje', ouder: ui, kies: () => toonHub(soort) });
-  ander.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg><span>Ander spelletje</span>';
-  kiesVooraf();
-
-  bezig = true;
-  setTimeout(() => { if (actueel(g)) bezig = false; }, 1500 / TEMPO);
-  await Geluid.zeg(['ronde_klaar', 300, ...(nieuw > oud ? ['niveau_op', 300] : []), 'nog_of_ander'], { rang: 2 });
+  const route = SPELLEN[soortVan(spel.id)];
+  const volgende = route[route.findIndex((x) => x.id === spel.id) + 1];
+  await slaap(300);
   if (!actueel(g)) return;
-  opdracht(() => Geluid.zeg(['nog_of_ander']));
+  await Geluid.zeg([...(nieuw > spel.basis ? ['niveau_op', 300] : []), volgende ? 'volgende_spel' : 'alles_klaar'], { rang: 2 });
+  await slaap(volgende ? 1200 : 4000);
+  if (!actueel(g)) return;
+  if (volgende) startSpel(volgende.id);
+  else toonMenu();
 }
 
 // ───────────────────────── Tekenen ─────────────────────────
@@ -1050,7 +1071,7 @@ function beeld(ms) {
     }
     sterG.setTransform(2, 0, 0, 2, 0, 0);
     sterG.clearRect(0, 0, 300, 70);
-    Krijt.sterren(sterG, sterAantal, Math.max(0, Math.min(1, 1 - (echt - nieuweSter) / 0.9)), t);
+    Krijt.sterren(sterG, sterAantal, Math.max(0, Math.min(1, 1 - (echt - nieuweSter) / 0.9)), t, VRAGEN_PER_SPEL);
     zonG.setTransform(2, 0, 0, 2, 0, 0);
     zonG.clearRect(0, 0, 180, 82);
     Krijt.zonklok(zonG, Math.min(1, speeltijd.actief / (instellingen.pauze * 60)), t);
@@ -1123,6 +1144,7 @@ function laden() {
 
 for (const [id, naam, kies] of [['huis', 'naar_begin', () => toonMenu()], ['hoor', 'nog_luisteren', () => wacht.vraag?.()]]) {
   const el = $(id);
+  el.opKlik = id === 'huis';
   el.naam = [naam];
   el.kies = kies;
   el.altijd = true;
@@ -1145,12 +1167,10 @@ pasAan();
 Krijt.maakPapier();
 document.fonts?.load('700 40px Andika');
 
-window.claude?.hot?.snapshot?.(() => ({ scherm: huidig }));
-function start(d = {}) {
-  const terug = d.scherm === 'letters' || d.scherm === 'cijfers' ? () => toonHub(d.scherm) : toonMenu;
-  toonStart(terug);
+function start() {
+  toonStart();
   requestAnimationFrame(beeld);
   if (Ouder.wasOpen) Ouder.open();
 }
 if (window.claude?.hot?.ready) window.claude.hot.ready(start);
-else start(window.claude?.hot?.data ?? {});
+else start();

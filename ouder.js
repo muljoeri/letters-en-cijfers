@@ -6,7 +6,7 @@ const Ouder = (() => {
   const VOORBEELD = {
     m: 'maan', n: 'noot', s: 'sok', f: 'fiets', v: 'vis', z: 'zon', r: 'roos', l: 'lamp', h: 'huis', w: 'wortel',
     k: 'kat', t: 'tas', p: 'pan', b: 'bal', d: 'dak', i: 'ik', a: 'appel', e: 'emmer', o: 'mol', u: 'muts',
-    aa: 'maan', oo: 'boom', ee: 'peer', oe: 'soep', ui: 'muis', ij: 'bij',
+    aa: 'maan', oo: 'boom', ee: 'peer', oe: 'soep', ui: 'muis', ij: 'bij', j: 'jas', ie: 'drie',
   };
   const GROEPEN = [
     ['Klanken', (id) => id.startsWith('k_')],

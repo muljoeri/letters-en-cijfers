@@ -80,12 +80,6 @@
   .dagletter { font-size: 130px; font-weight: 700; line-height: 1; margin-top: -22px; }
   .dagbord canvas { width: 160px; height: 140px; }
   .kop { position: absolute; left: 460px; top: 76px; width: 170px; height: 147px; }
-  .spel { width: 248px; height: 322px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background-image: var(--k-groot); }
-  .spel canvas { width: 212px; height: 186px; }
-  .spel canvas.bloemetjes { width: 150px; height: 36px; }
-  .spel .titel { font-size: 21px; font-weight: 700; line-height: 1.2; text-align: center; padding: 0 14px; }
-  .spel.gekozen { background-image: var(--k-groot-gekozen); }
-  .volgorde { position: absolute; left: 395px; width: 300px; top: 578px; text-align: center; white-space: pre; font-size: 20px; font-weight: 700; padding: 4px 0; border-radius: 18px 24px 20px 22px; background: rgba(255, 252, 244, .85); }
 
   .tegel, .vak { width: 150px; height: 165px; display: grid; place-items: center; background: var(--k-tegel) center / 100% 100% no-repeat; font-size: 104px; font-weight: 700; line-height: 1; padding-bottom: 16px; }
   .tegel.gekozen { background-image: var(--k-tegel-gekozen); }
@@ -111,11 +105,6 @@
   .baan.rijdt { transition: translate 3.2s cubic-bezier(.55, 0, .85, .5) .9s; translate: -1400px 0; }
   .raket.vliegt { transition: translate 2.4s cubic-bezier(.6, 0, .9, .45); translate: 0 -760px; }
 
-  .keuze { position: absolute !important; top: 392px; width: 230px; height: 222px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background-image: var(--k-kaart); font-size: 27px; font-weight: 700; }
-  .keuze svg { width: 96px; height: 96px; }
-  .keuze.gekozen { background-image: var(--k-gekozen); }
-  .keuze.links { left: 130px; }
-  .keuze.rechts { left: 730px; }
   .start { position: absolute !important; left: 555px; top: 488px; width: 170px; height: 170px; }
   .onderschrift { position: absolute; left: 0; right: 0; top: 668px; text-align: center; font-size: 26px; font-weight: 700; }
   .verder { position: absolute !important; left: 500px; top: 616px; }
@@ -188,6 +177,7 @@
 <div id="ouderscherm" hidden></div>
 
 <script src="stem.js"></script>
+<script src="namen.js"></script>
 <script src="krijt.js"></script>
 <script src="plaatjes.js"></script>
 <script src="geluid.js"></script>

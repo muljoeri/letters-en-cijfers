@@ -508,15 +508,16 @@ const Krijt = (() => {
 
   // ── Sterren en de zon-klok ──
 
-  function sterren(g, aantal, nieuw, t) {
+  function sterren(g, aantal, nieuw, t, totaal = 5) {
     const k = beeldje(t);
-    for (let i = 0; i < 5; i++) {
+    const schuif = (5 - totaal) * 27;               // minder sterren staan in het midden
+    for (let i = 0; i < totaal; i++) {
       const vol = i < aantal;
       const d = deel(vol ? 'ster-vol' : 'ster-leeg', 60, 60, (c) => vlek(c, sterpunten(30, 31, 25), vol ? '#f5ad2c' : '#e3d8bd', { amp: 1.6 }));
       const vers = i === aantal - 1 ? nieuw : 0;
       const s = 1 + Math.sin(vers * Math.PI) * 0.4;
-      om(g, 42 + i * 54, 36, vers * TAU, s, s, () => {
-        g.translate(12 + i * 54, 6);
+      om(g, schuif + 42 + i * 54, 36, vers * TAU, s, s, () => {
+        g.translate(schuif + 12 + i * 54, 6);
         zet(g, d, k);
       });
     }
