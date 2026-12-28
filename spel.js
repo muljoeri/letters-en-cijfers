@@ -453,7 +453,7 @@ function toonDag() {
   nieuwScherm('dag');
   const k = dagLetter();
   letterBord(k, 'hoog');
-  const kaarten = schud(WOORD[k]).slice(0, 3).map((w) => plaatjeKaart(w, (el) => { el.classList.add('toon'); Geluid.zeg([`k_${k}`, `w_${w}`]); }, 'toon'));
+  const kaarten = schud(WOORD[k]).slice(0, 3).map((w) => plaatjeKaart(w, (el) => { el.classList.add('toon'); Geluid.zeg([`w_${w}`]); }, 'toon'));
   rij(330, kaarten);
   const terug = knop('rond verder', { label: 'Terug', ouder: ui, naam: ['naar_begin'], kies: toonMenu });
   terug.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
@@ -672,9 +672,9 @@ const VRAGEN = {
     const juist = kaarten.find((k) => k.woord === goed);
     const q = {
       letter,
-      vraag: () => [...noem(kaarten), 250, 'v_plaatje', `k_${letter}`],
+      vraag: () => ['dit_is_letter', `k_${letter}`, 400, ...noem(kaarten), 250, 'v_plaatje', `k_${letter}`],
       kort: () => ['v_plaatje', `k_${letter}`],
-      goed: () => [`k_${letter}`, `w_${goed}`],
+      goed: () => [`w_${goed}`],
       tip1: () => ['tip_hardop', ...kaarten.flatMap((k) => [licht(k), `w_${k.woord}`, 300])],
       tip2: () => ['tip_tina', `k_${letter}`, 200, licht(juist), `w_${goed}`],
       wijs: () => { denk(denkPlaatje(goed)); juist.classList.add('hint'); },
@@ -694,7 +694,7 @@ const VRAGEN = {
     const juist = kaarten.find((k) => k.woord === vreemd);
     const q = {
       letter,
-      vraag: () => [...noem(kaarten), 250, ...(spel.niveau <= 2 ? ['v_niet', `k_${letter}`] : ['v_niet_kaal'])],
+      vraag: () => [...(spel.niveau <= 2 ? ['dit_is_letter', `k_${letter}`, 400] : []), ...noem(kaarten), 250, ...(spel.niveau <= 2 ? ['v_niet', `k_${letter}`] : ['v_niet_kaal'])],
       kort: () => (spel.niveau <= 2 ? ['v_niet', `k_${letter}`] : ['v_niet_kaal']),
       goed: () => [`w_${vreemd}`, 150, 'begint_met', `k_${vreemd[0]}`],
       tip1: () => ['tip_begin', ...kaarten.flatMap((k) => [licht(k), `k_${k.woord[0]}`, `w_${k.woord}`, 350])],
@@ -1019,6 +1019,7 @@ const toneel = $('toneel');
 const wereld = $('wereld');
 const wg = wereld.getContext('2d');
 
+let vlak = { x: 0, y: 0, w: 1280, h: 720, s: 1 };
 function pasAan() {
   const breed = document.documentElement.clientWidth || innerWidth;
   const hoog = document.documentElement.clientHeight || innerHeight;
@@ -1027,8 +1028,12 @@ function pasAan() {
   toneel.style.transform = `scale(${schaal})`;
   toneel.style.left = (breed - 1280 * schaal) / 2 + 'px';
   toneel.style.top = (hoog - 720 * schaal) / 2 + 'px';
-  wereld.width = Math.round(1280 * schaal * dicht) || 1280;
-  wereld.height = Math.round(720 * schaal * dicht) || 720;
+  // De achtergrond vult het hele scherm, ook naast en boven het speelveld.
+  const s = schaal || 1;
+  vlak = { x: -(breed - 1280 * s) / 2 / s, y: -(hoog - 720 * s) / 2 / s, w: breed / s || 1280, h: hoog / s || 720, s: s * dicht };
+  Object.assign(wereld.style, { left: vlak.x + 'px', top: vlak.y + 'px', width: vlak.w + 'px', height: vlak.h + 'px' });
+  wereld.width = Math.round(breed * dicht) || 1280;
+  wereld.height = Math.round(hoog * dicht) || 720;
 }
 addEventListener('resize', pasAan);
 
@@ -1061,9 +1066,9 @@ function beeld(ms) {
 
   if (ms - kaartKlok < 32) return;                // 30 beelden per seconde is genoeg
   kaartKlok = ms;
-  wg.setTransform(wereld.width / 1280, 0, 0, wereld.height / 720, 0, 0);
+  wg.setTransform(vlak.s, 0, 0, vlak.s, -vlak.x * vlak.s, -vlak.y * vlak.s);
   if (!Ouder.isOpen) {
-    Krijt.scene(wg, t, echt, { bloemen: voortgang.tuin, feest, tina });
+    Krijt.scene(wg, t, echt, { bloemen: voortgang.tuin, feest, tina, vlak });
     for (const s of pauzeBezig ? pauzeBeelden : schilders) {
       s.g.setTransform(1.5, 0, 0, 1.5, 0, 0);
       s.g.clearRect(0, 0, s.w, s.h);

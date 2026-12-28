@@ -20,4 +20,4 @@ Voortgang en opnames staan alleen op het toestel zelf.
 
 Verander na een wijziging ook `VERSIE` in `sw.js`, anders blijft de telefoon de oude bestanden gebruiken.
 
-Stem: Google Cloud (Chirp 3 HD); losse klanken: Supertonic 3. Lettertype: Andika (SIL), zie `OFL.txt`.
+Stem: Google Cloud (Chirp 3 HD). Lettertype: Andika (SIL), zie `OFL.txt`.

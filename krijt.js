@@ -404,9 +404,14 @@ const Krijt = (() => {
 
   function scene(g, t, echt, staat) {
     g.fillStyle = PAPIER;
-    g.fillRect(0, 0, 1280, 720);
+    const v = staat.vlak || { x: 0, y: 0, w: 1280, h: 720 };
+    g.fillRect(v.x - 2, v.y - 2, v.w + 4, v.h + 4);
     if (!achter) maakAchtergrond();
     g.drawImage(achter, 0, 0, 1280, 720);
+    if (v.x < -0.5) {                               // breder scherm: links en rechts gespiegeld verder
+      for (const om2 of [0, 2560]) { g.save(); g.translate(om2, 0); g.scale(-1, 1); g.drawImage(achter, 0, 0, 1280, 720); g.restore(); }
+    }
+    if (v.y < -0.5) { g.fillStyle = '#95b07d'; g.fillRect(v.x, 719, v.w, v.h + v.y); }   // hoger scherm: meer gras
     const k = begin(t, 30);
 
     const zon = deel('zon', 160, 160, (c) => {

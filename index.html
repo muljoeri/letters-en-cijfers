@@ -2,7 +2,7 @@
 <html lang="nl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Letters en cijfers met Tina</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#f8f5ee">
@@ -16,7 +16,7 @@
   body { background: #f8f5ee; color: #4a342c; font-family: 'Andika', 'Trebuchet MS', sans-serif; user-select: none; -webkit-user-select: none; color-scheme: light; }
   [hidden] { display: none !important; }
   button, input { font: inherit; color: inherit; }
-  #toneel { position: fixed; width: 1280px; height: 720px; transform-origin: 0 0; overflow: hidden; touch-action: manipulation; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  #toneel { position: fixed; width: 1280px; height: 720px; transform-origin: 0 0; overflow: visible; touch-action: manipulation; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
   #ouderknop { touch-action: none; }
   #draai { display: none; position: fixed; inset: 0; z-index: 15; background: #f8f5ee; flex-direction: column; align-items: center; justify-content: center; gap: 24px; font-size: 24px; font-weight: 700; text-align: center; padding: 20px; }
   #draai svg { width: 120px; height: 120px; }
@@ -117,7 +117,7 @@
   @keyframes hint { 50% { translate: 0 -16px; filter: drop-shadow(0 0 20px #f5a000); } }
   @keyframes schud { 25% { translate: -14px 0; } 75% { translate: 14px 0; } }
 
-  #pauze { position: absolute; inset: 0; z-index: 10; background: #f8f5ee; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  #pauze { position: absolute; inset: 0; z-index: 10; background: #f8f5ee; box-shadow: 0 0 0 2000px #f8f5ee; display: flex; flex-direction: column; align-items: center; justify-content: center; }
   #pauze canvas { width: 720px; height: 450px; }
   #pauze .tel { font-size: 180px; font-weight: 700; line-height: 1; }
 
