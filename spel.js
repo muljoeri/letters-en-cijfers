@@ -52,7 +52,7 @@ const WOORDNIVEAU = [
 ];
 // Namen om te leren spellen, per letter [klank, wat er op de tegel staat]. namen.js kan er namen bij zetten.
 const NAMEN = [
-  { id: 'imre', letters: [['i', 'I'], ['m', 'm'], ['r', 'r'], ['e', 'e']], start: 'naam_start', klaar: 'naam_klaar' },
+  { id: 'imre', letters: [['i', 'I'], ['m', 'm'], ['r', 'r'], ['u', 'e']], start: 'naam_start', klaar: 'naam_klaar' },
   ...(window.EXTRA_NAMEN || []),
 ];
 const SPELLEN = {
